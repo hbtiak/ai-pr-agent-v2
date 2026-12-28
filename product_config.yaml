@@ -1,0 +1,36 @@
+product:
+  name: "HCLTech AI CI/CD Quality Gate Accelerator"
+  version: "2.0.0"
+
+concurrency:
+  max_parallel_llm_calls: 10     # Prevents 429 rate limits during 50-PR bursts
+  checkpoint_retention_days: 30  # Auto-purges closed/stale PR records
+
+# Multi-Tenant Project Registry (Onboard new projects here with zero code changes)
+projects:
+  WAD/trinity-cloud:
+    domain: "sap-commerce"
+    package_prefix: "com.dormakaba."
+    global_trigger_paths:
+      - "**/build.gradle"
+      - "**/package.json"
+      - "core-customize/manifest.json"
+    tracks:
+      hybris:
+        paths: ["core-customize/"]
+      angular:
+        paths: ["js-storefront/"]
+      sonar:
+        extensions: [".java", ".xml", ".ts"]
+
+  DEFAULT:
+    domain: "generic-enterprise"
+    package_prefix: ""
+    global_trigger_paths: ["**/pom.xml", "**/build.gradle", "**/package.json"]
+    tracks:
+      backend:
+        paths: ["src/main/", "backend/"]
+      frontend:
+        paths: ["frontend/", "ui/", "src/app/"]
+      sonar:
+        extensions: [".java", ".ts", ".py", ".cs"]
