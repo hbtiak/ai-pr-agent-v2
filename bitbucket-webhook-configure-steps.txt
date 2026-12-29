@@ -1,0 +1,30 @@
+
+#====== Configure the Webhook in Bitbucket Data Center (Once Deployed on Your Internal VM)
+
+1. Open your Bitbucket repository (WAD/trinity-cloud) -> Repository settings -> Webhooks -> Create webhook.
+2. Name: Neuro PR Checkpoint Cleanup
+3. URL: http://<internal-vm-ip>:8000/api/v1/webhooks/bitbucket
+4. Pull Request Events: Check ONLY Merged and Deleted (leave Declined unchecked).
+5. Click Test connection -> Save.
+
+#======= Test It Locally in Swagger UI (http://localhost:8000/docs)
+
+You can verify this endpoint locally right now by posting Bitbucket's native JSON structure to POST /api/v1/webhooks/bitbucket:
+json
+{
+  "eventKey": "pr:merged",
+  "pullRequest": {
+    "id": 1337,
+    "toRef": {
+      "repository": {
+        "slug": "trinity-cloud",
+        "project": {
+          "key": "WAD"
+        }
+      }
+    }
+  }
+}
+
+
+It will immediately purge PR #1337 from pr_track_checkpoints while keeping your roi_telemetry history intact!
