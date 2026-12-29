@@ -1,0 +1,109 @@
+Here is the complete, step-by-step guide to building a hardened, zero-source-code Docker image (compiling main.py into a native Linux C binary .so via Cython) and deploying it onto a customer VM without exposing your Python source code.
+
+Step 1: Create the Multi-Stage Cython Dockerfile
+
+Create C:\Amit\ai-pr-agent\Dockerfile with two stages:
+• Stage 1 (builder): Compiles main.py into a native C shared library (main.cpython-312-x86_64-linux-gnu.so) and immediately deletes main.py and main.c.
+• Stage 2 (runtime): Copies only the compiled .so binary and product_config.yaml into a clean slim Python image (no gcc, no Cython, and zero .py source files exist in the final image).
+dockerfile
+# ==============================================================================
+# Stage 1: Compile main.py into a Native C Binary (.so)
+# ==============================================================================
+FROM python:3.12-slim AS builder
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    python3-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir cython
+
+COPY main.py .
+
+# Compile to C extension binary and purge source & intermediate C files
+RUN cythonize -i -3 main.py && rm -f main.py main.c
+
+# ==============================================================================
+# Stage 2: Minimal Runtime Image (Zero .py Source Code)
+# ==============================================================================
+FROM python:3.12-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy ONLY the compiled binary and config
+COPY --from=builder /build/*.so ./
+COPY product_config.yaml ./
+
+EXPOSE 8000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+Use code with caution.
+
+Step 2: Create docker-compose.yml for the Customer VM
+
+Create C:\Amit\ai-pr-agent\docker-compose.yml. Notice it references image: neuro-gate:2.0.0 (instead of build: .) so the customer VM never needs your Dockerfile or source code:
+yaml
+services:
+  neuro-gate:
+    image: neuro-gate:2.0.0
+    container_name: neuro-gate
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+Use code with caution.
+
+Step 3: Build & Verify the Compiled Image on Your Build Machine
+
+Run these commands in C:\Amit\ai-pr-agent (with Docker Desktop or a Linux Docker host running):
+1. Build the multi-stage compiled image:bash
+docker build -t neuro-gate:2.0.0 .
+Use code with caution.
+2. Verify Zero .py Files Exist Inside the Image:bash
+docker run --rm --entrypoint ls neuro-gate:2.0.0 -la /app
+Use code with caution.
+Confirm the output lists only main.cpython-312-x86_64-linux-gnu.so, product_config.yaml, and requirements.txt—and no main.py.
+3. Test Startup Locally:bash
+docker run --rm -p 8000:8000 --env-file .env neuro-gate:2.0.0
+Use code with caution.
+Open http://localhost:8000/docs to verify FastAPI/Uvicorn runs identically from the compiled .so binary.
+
+Step 4: Ship & Deploy to the Customer VM (2 Options)
+
+
+Option A: Via Private Container Registry (Recommended — AWS ECR / Azure ACR / Harbor)
+
+1. Tag and push from your build machine:bash
+docker tag neuro-gate:2.0.0 <your-private-registry>/neuro-gate:2.0.0
+docker push <your-private-registry>/neuro-gate:2.0.0
+Use code with caution.
+2. On the Customer VM: Place only docker-compose.yml (updated with your registry image URL) and .env in /opt/neuro-gate/, then run:bash
+docker compose pull
+docker compose up -d
+Use code with caution.
+
+Option B: Air-Gapped / Offline Transfer (docker save -> docker load)
+
+If the customer VM has no outbound access to your private registry:
+1. Export the compiled image as a single archive on your machine:bash
+docker save neuro-gate:2.0.0 | gzip > neuro-gate-2.0.0.tar.gz
+Use code with caution.
+2. Copy neuro-gate-2.0.0.tar.gz, docker-compose.yml, and .env to /opt/neuro-gate/ on the customer VM.
+3. Load and start on the customer VM:bash
+docker load < neuro-gate-2.0.0.tar.gz
+docker compose up -d
