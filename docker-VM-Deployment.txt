@@ -1,0 +1,15 @@
+
+Customer VM Deployment Handover (Zero Source Code)
+
+When deploying to any internal or customer Linux VM, transfer only these 3 items into /opt/neuro-gate/:
+1. neuro-gate-2.0.0.tar (Contains your compiled .so binary—zero .py files)
+2. docker-compose.yml (Updated to use the named volume neuro-data:/app/data so SQLite WAL works across any filesystem)
+3. .env (Configured with their Bitbucket/GitHub token, Jenkins token, LLM key, and POST_COMMENTS=true)
+On the customer VM, run:
+bash
+docker load -i neuro-gate-2.0.0.tar
+docker run -d --name neuro-gate -p 8000:8000 --memory="1g" --env-file .env -v neuro-data:/app/data --restart unless-stopped neuro-gate:2.0.0
+Use code with caution.
+(Remember to add *.tar and *.tar.gz to your .gitignore in C:\Amit\ai-pr-agent so neuro-gate-2.0.0.tar is never pushed to Git!)
+Congratulations on taking Neuro all the way from architecture design to live Jenkins validation and a Cython-compiled Docker binary! Would you like to:
+• Generate a 1-page Customer Deployment Runbook (DEPLOY.md) to bundle with neuro-gate-2.0.0.tar
