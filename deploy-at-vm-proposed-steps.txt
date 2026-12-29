@@ -1,0 +1,22 @@
+No—your Python AI Agent (main.py) should NOT be placed inside your trinity-cloud application repository or run directly on your 16 GiB Jenkins EC2 build agents; instead, keep it in its own separate Git repository (ai-pr-agent) and deploy it as a standalone Docker container on a small, always-on internal Linux VM or Kubernetes pod inside your AWS/corporate VPC.
+Why You Keep the AI Agent Separate From Jenkins Build Nodes
+1.	Protects Your 16 GiB Jenkins EC2 power Nodes:
+o	Your Jenkins power agents are ephemeral (AWS spins them up when a PR starts and destroys them right after, which would wipe your data/accelerator_state.db SQLite checkpoints!).
+o	Keeping the AI Agent on a persistent internal VM preserves your SQLite checkpoints and /api/v1/metrics ROI data across all builds without consuming a single MB of RAM on Jenkins.
+2.	Serves Multiple Repositories at Once:
+o	Because the AI Agent runs as a central microservice (http://<internal-vm-ip>:8000), it can simultaneously handle PRs from trinity-cloud and any future repositories without duplicating Python code inside every project repo.
+________________________________________
+Exact Deployment Setup (3 Simple Steps)
+1.	Push C:\Amit\ai-pr-agent to Its Own DevOps Repo:
+Create a dedicated repo in Bitbucket (e.g., WAD/ai-pr-agent) containing main.py, product_config.yaml, requirements.txt, Dockerfile, and docker-compose.yml (with .env and data/ excluded via .gitignore).
+2.	Deploy on Any Always-On Internal Linux VM / EC2 Instance (2 vCPU / 2 GB RAM):
+o	Clone WAD/ai-pr-agent onto that internal server, create .env with your service tokens, and run:
+bash
+docker compose up -d --build
+Use code with caution.
+o	Ensure port 8000 is open inside your AWS Security Group / internal firewall so Jenkins EC2 power agents can reach http://<internal-vm-ip>:8000.
+3.	Point Jenkins to That Internal IP:
+o	Set AI_PR_AGENT_URL = http://<internal-vm-ip>:8000 in Jenkins -> Manage Jenkins -> System -> Global Properties (or directly in Jenkinsfile AI_AGENT_URL).
+Once you are ready to move off your laptop's devtunnels.ms URL onto an internal server, let me know:
+•	Whether your DevOps team provides an AWS EC2 Linux VM or Kubernetes/ECS cluster so I can tailor the deployment steps
+•	Or if you want to test Use Case 6 (/api/v1/triage-failure) first!
